@@ -1,0 +1,1228 @@
+package com.mycompany.jpjsummongui;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.*;
+import java.util.ArrayList;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+
+public class JPJSummonGUI extends JFrame {
+
+    public static ArrayList<Summons> summonsList = new ArrayList<>();
+    public static ArrayList<Driver> driverList = new ArrayList<>();
+    public static ArrayList<Officer> officerList = new ArrayList<>();
+
+    public static double activeCampaignPercent = 0.0;
+    public static String activeCampaignName = "No Active Festive Discount (0%)";
+
+    JTabbedPane jtp;
+
+    public JPJSummonGUI() {
+        super("Rakyat Digital JPJ Portal");
+        setSize(880, 620);
+
+        jtp = new JTabbedPane();
+        jtp.addTab("Main Gateway", new GatewayPanel(jtp));
+        jtp.addTab("JPJ Officer", new OfficerPanel());
+        jtp.addTab("Citizen Portal", new CitizenPanel());
+
+        add(jtp);
+
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setVisible(true);
+    }
+
+    public static void main(String[] args) {
+        initializeSampleData();
+        JPJSummonGUI frame = new JPJSummonGUI();
+    }
+
+    public static Officer findOfficerByUsername(String username) {
+        for (int i = 0; i < officerList.size(); i++) {
+            Officer o = officerList.get(i);
+            if (o.getUsername().equalsIgnoreCase(username)) {
+                return o;
+            }
+        }
+        return null;
+    }
+
+    public static Driver findDriverByIc(String ic) {
+        for (int i = 0; i < driverList.size(); i++) {
+            Driver d = driverList.get(i);
+            if (d.getIcNumber().equalsIgnoreCase(ic.trim())) {
+                return d;
+            }
+        }
+        return null;
+    }
+
+    public static Driver findOrCreateDriver(String ic, String name) {
+        Driver existing = findDriverByIc(ic);
+        if (existing != null) {
+            return existing;
+        }
+        Driver newDriver = new Driver(name, ic);
+        driverList.add(newDriver);
+        return newDriver;
+    }
+
+    public static Summons findSummonsById(int id) {
+        for (int i = 0; i < summonsList.size(); i++) {
+            Summons s = summonsList.get(i);
+            if (s.getSummonsId() == id) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    public static void initializeSampleData() {
+        Officer defaultOfficer = new Officer("Sergeant Razak", "JPJ-1001", "jpjofficer", "jpj123");
+        officerList.add(defaultOfficer);
+
+        Driver d1 = new Driver("Muhammad Danish Lee", "010203-10-1234");
+        Driver d2 = new Driver("Khoo Mei Ling", "980712-14-5678");
+        d1.addDemeritPoints(10);
+        d2.addDemeritPoints(5);
+        driverList.add(d1);
+        driverList.add(d2);
+
+        LocalDate pastIssueDate = LocalDate.now().minusDays(30);
+        Summons overdueSummons = new Summons("WPP1234", "Speeding (Over 110km/h)", 300.0, pastIssueDate, 14, d1, "Sergeant Razak");
+        Summons normalSummons = new Summons("VCA5678", "Double Parking Obstruction", 150.0, 14, d2, "Sergeant Razak");
+
+        summonsList.add(overdueSummons);
+        summonsList.add(normalSummons);
+    }
+}
+
+abstract class Person {
+
+    protected String name;
+
+    public Person(String inputName) {
+        name = inputName;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    abstract public String getRole();
+}
+
+class Officer extends Person {
+
+    private String badgeId;
+    private String username;
+    private String password;
+
+    public Officer(String inputName, String inputBadge, String inputUser, String inputPass) {
+        super(inputName);
+        badgeId = inputBadge;
+        username = inputUser;
+        password = inputPass;
+    }
+
+    public String getOfficerName() {
+        return name;
+    }
+
+    public String getBadgeId() {
+        return badgeId;
+    }
+
+    public String getUsername() {
+        return username;
+    }
+
+    public boolean verifyPassword(String inputPass) {
+        return password.equals(inputPass);
+    }
+
+    public String getRole() {
+        return "Officer";
+    }
+}
+
+class Driver extends Person {
+
+    private String icNumber;
+    private int demeritPoints;
+    private boolean isBlacklisted;
+
+    public Driver(String inputName, String inputIcNumber) {
+        super(inputName);
+        icNumber = inputIcNumber;
+        demeritPoints = 0;
+        isBlacklisted = false;
+    }
+
+    public String getIcNumber() {
+        return icNumber;
+    }
+
+    public int getDemeritPoints() {
+        return demeritPoints;
+    }
+
+    public boolean isBlacklisted() {
+        return isBlacklisted;
+    }
+
+    public void addDemeritPoints(int pointsToAdd) {
+        demeritPoints += pointsToAdd;
+    }
+
+    public void setBlacklisted(boolean blacklistStatus) {
+        isBlacklisted = blacklistStatus;
+    }
+
+    public String getRole() {
+        return "Driver";
+    }
+
+    public String getFormattedDetails() {
+        String status = "ACTIVE";
+        if (isBlacklisted) {
+            status = "BLACKLISTED";
+        }
+        return "Citizen Name: " + name + "\n" +
+               "IC Number: " + icNumber + "\n" +
+               "Current Demerit Points: " + demeritPoints + "/20\n" +
+               "License Status: " + status;
+    }
+}
+
+class Summons {
+
+    private static int nextSummonsId = 1001;
+
+    private int summonsId;
+    private String vehiclePlate;
+    private String offence;
+    private double originalAmount;
+    private double amountPaid;
+    private LocalDate issueDate;
+    private LocalDate dueDate;
+    private String status;
+    private Driver driver;
+    private String issuedByOfficer;
+
+    public Summons(String inputVehiclePlate, String inputOffence, double inputAmount, int dueDays, Driver assignedDriver, String officerName) {
+        summonsId = nextSummonsId++;
+        vehiclePlate = inputVehiclePlate;
+        offence = inputOffence;
+        originalAmount = inputAmount;
+        amountPaid = 0.0;
+        issueDate = LocalDate.now();
+        dueDate = issueDate.plusDays(dueDays);
+        status = "Outstanding";
+        driver = assignedDriver;
+        issuedByOfficer = officerName;
+    }
+
+    public Summons(String inputVehiclePlate, String inputOffence, double inputAmount, LocalDate inputIssueDate, int dueDays, Driver assignedDriver, String officerName) {
+        summonsId = nextSummonsId++;
+        vehiclePlate = inputVehiclePlate;
+        offence = inputOffence;
+        originalAmount = inputAmount;
+        amountPaid = 0.0;
+        issueDate = inputIssueDate;
+        dueDate = issueDate.plusDays(dueDays);
+        status = "Outstanding";
+        driver = assignedDriver;
+        issuedByOfficer = officerName;
+    }
+
+    public int getSummonsId() {
+        return summonsId;
+    }
+
+    public String getVehiclePlate() {
+        return vehiclePlate;
+    }
+
+    public String getOffence() {
+        return offence;
+    }
+
+    public void setOriginalAmount(double newAmount) {
+        originalAmount = newAmount;
+    }
+
+    public double getCurrentAmount() {
+        if (status.equalsIgnoreCase("Paid") || status.equalsIgnoreCase("Court Case Closed")) {
+            return 0.0;
+        }
+        double baseAmount = originalAmount;
+        if (!status.contains("Court Verdict") && LocalDate.now().isAfter(dueDate)) {
+            baseAmount = originalAmount * 1.10;
+        }
+        double remaining = baseAmount - amountPaid;
+        if (remaining < 0.0) {
+            return 0.0;
+        }
+        return remaining;
+    }
+
+    public double getOriginalAmount() {
+        return originalAmount;
+    }
+
+    public double getAmountPaid() {
+        return amountPaid;
+    }
+
+    public void makePartialPayment(double paymentAmount) {
+        amountPaid += paymentAmount;
+        if (getCurrentAmount() <= 0.01) {
+            if (status.contains("Court Verdict")) {
+                status = "Court Case Closed";
+            } else {
+                status = "Paid";
+            }
+        }
+    }
+
+    public boolean isOverdue() {
+        return LocalDate.now().isAfter(dueDate) && !status.equalsIgnoreCase("Paid") && !status.equalsIgnoreCase("Court Case Closed");
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String newStatus) {
+        status = newStatus;
+        if (newStatus.equalsIgnoreCase("Paid") || newStatus.equalsIgnoreCase("Court Case Closed")) {
+            if (LocalDate.now().isAfter(dueDate) && !status.contains("Court Verdict")) {
+                amountPaid = originalAmount * 1.10;
+            } else {
+                amountPaid = originalAmount;
+            }
+        }
+    }
+
+    public Driver getDriver() {
+        return driver;
+    }
+
+    public String getFormattedDetails() {
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+        double currentDue = getCurrentAmount();
+        String overdueAlert = "";
+        if (isOverdue()) {
+            overdueAlert = "OVERDUE (10% Late Interest Applied)\n";
+        }
+        return "=============================\n" +
+               "       JPJ SUMMONS FILE      \n" +
+               "=============================\n" +
+               overdueAlert +
+               "Summons ID: #" + summonsId + "\n" +
+               "Vehicle Plate: " + vehiclePlate + "\n" +
+               "Offence Type: " + offence + "\n" +
+               "Issued By Officer: " + issuedByOfficer + "\n" +
+               "Original/Court Penalty: RM" + String.format("%.2f", originalAmount) + "\n" +
+               "Amount Already Paid: RM" + String.format("%.2f", amountPaid) + "\n" +
+               "Current Outstanding: RM" + String.format("%.2f", currentDue) + "\n" +
+               "Date Issued: " + issueDate.format(formatter) + "\n" +
+               "Due Date: " + dueDate.format(formatter) + "\n" +
+               "Payment Status: " + status + "\n" +
+               "=============================";
+    }
+}
+
+class GatewayPanel extends JPanel implements ActionListener {
+
+    private JTabbedPane tabs;
+    private JLabel Label1, Label2, Label3;
+    private JButton button1, button2, button3;
+    private JTextArea Textbox1;
+    private Image jpjLogo;
+
+    public GatewayPanel(JTabbedPane jtp) {
+        tabs = jtp;
+        setLayout(null);
+
+        ImageIcon logoIcon = new ImageIcon("jpj.png");
+        jpjLogo = logoIcon.getImage();
+
+        Label1 = new JLabel("  RAKYAT DIGITAL JPJ PORTAL - SELECT GATEWAY");
+        Label1.setBounds(30, 130, 790, 35);
+        Label1.setForeground(Color.BLUE);
+        Label1.setBorder(BorderFactory.createLineBorder(Color.BLUE));
+        add(Label1);
+
+        Label2 = new JLabel("  1. Officer Gateway");
+        Label2.setBounds(30, 180, 250, 30);
+        Label2.setBorder(BorderFactory.createRaisedBevelBorder());
+        add(Label2);
+
+        button1 = new JButton("JPJ Officer Access");
+        button1.setBounds(30, 220, 250, 40);
+        button1.addActionListener(this);
+        add(button1);
+
+        Label3 = new JLabel("  2. Citizen Gateway");
+        Label3.setBounds(300, 180, 250, 30);
+        Label3.setBorder(BorderFactory.createEtchedBorder(1));
+        add(Label3);
+
+        button2 = new JButton("Citizen Portal");
+        button2.setBounds(300, 220, 250, 40);
+        button2.addActionListener(this);
+        add(button2);
+
+        button3 = new JButton("Exit Portal");
+        button3.setBounds(570, 220, 250, 40);
+        button3.addActionListener(this);
+        add(button3);
+
+        Textbox1 = new JTextArea(
+            "Test Login Accounts:\n" +
+            "- Officer: username = jpjofficer , password = jpj123\n" +
+            "- Citizen (Overdue): IC = 010203-10-1234 (Summons #1001)\n" +
+            "- Citizen (Active):  IC = 980712-14-5678 (Summons #1002)\n\n" +
+            "Note: Festive Campaign Discounts & Court Verdict Discounts are controlled by JPJ Officers."
+        );
+        Textbox1.setBounds(30, 285, 790, 155);
+        Textbox1.setBackground(Color.WHITE);
+        Textbox1.setForeground(Color.DARK_GRAY);
+        Textbox1.setFont(new Font("Courier", Font.PLAIN, 14));
+        Textbox1.setBorder(BorderFactory.createTitledBorder("Quick Info"));
+        add(Textbox1);
+    }
+
+    public void paint(Graphics g) {
+        super.paint(g);
+
+        g.setColor(new Color(20, 50, 100));
+        g.fillRect(30, 15, 790, 95);
+
+        g.setColor(Color.RED);
+        g.drawRect(30, 15, 790, 95);
+
+        g.drawImage(jpjLogo, 50, 25, 75, 75, this);
+
+        g.setColor(Color.WHITE);
+        g.setFont(new Font("Times New Roman", Font.BOLD + Font.ITALIC, 24));
+        g.drawString("RAKYAT DIGITAL JPJ PORTAL", 145, 55);
+
+        g.setColor(Color.YELLOW);
+        g.drawLine(145, 65, 580, 65);
+
+        g.setFont(new Font("Serif", Font.BOLD, 14));
+        g.drawString("JPJ Traffic Summons Management System", 145, 88);
+    }
+
+    public void actionPerformed(ActionEvent event) {
+        String buttonString = event.getActionCommand();
+        if (buttonString.equals("JPJ Officer Access")) {
+            tabs.setSelectedIndex(1);
+        } else if (buttonString.equals("Citizen Portal")) {
+            tabs.setSelectedIndex(2);
+        } else if (buttonString.equals("Exit Portal")) {
+            System.exit(0);
+        }
+    }
+}
+
+class OfficerPanel extends JPanel implements ActionListener, ItemListener {
+
+    private Officer activeOfficer = null;
+
+    private JLabel lblStatus;
+    private JTextField txtUser, txtPass, txtRegName, txtRegBadge;
+    private JButton btnLogin, btnRegister, btnLogout;
+
+    private JTextField txtOffName, txtOffIc, txtPlate, txtOffence, txtAmount;
+    private JComboBox ComboBox, comboCampaign;
+    private String dueOptions[] = {"14 Days", "30 Days", "60 Days"};
+    private String campaignOptions[] = {
+        "No Active Festive Discount (0%)",
+        "Hari Raya Campaign (50% Off)",
+        "Hari Merdeka Sale (31% Off)"
+    };
+    private JButton btnIssue, btnViewSummons, btnViewDrivers, btnSetCampaign;
+
+    private JTextField txtCourtId, txtCustomFine;
+    private JCheckBox chk1;
+    private JRadioButton radio1, radio2, radio3;
+    private ButtonGroup mygroup;
+    private JButton btnVerdict;
+
+    private JTextArea Textbox1;
+
+    public OfficerPanel() {
+        setLayout(null);
+
+        lblStatus = new JLabel("Officer Status: Not Signed In");
+        lblStatus.setBounds(20, 8, 400, 22);
+        lblStatus.setForeground(Color.RED);
+        add(lblStatus);
+
+        JLabel l1 = new JLabel("Username:");
+        l1.setBounds(20, 35, 80, 24);
+        add(l1);
+
+        txtUser = new JTextField("jpjofficer");
+        txtUser.setBounds(100, 35, 110, 24);
+        add(txtUser);
+
+        JLabel l2 = new JLabel("Password:");
+        l2.setBounds(220, 35, 80, 24);
+        add(l2);
+
+        txtPass = new JTextField("jpj123");
+        txtPass.setBounds(295, 35, 110, 24);
+        add(txtPass);
+
+        JLabel l3 = new JLabel("Full Name:");
+        l3.setBounds(20, 63, 80, 24);
+        add(l3);
+
+        txtRegName = new JTextField("");
+        txtRegName.setBounds(100, 63, 110, 24);
+        add(txtRegName);
+
+        JLabel l4 = new JLabel("Badge ID:");
+        l4.setBounds(220, 63, 80, 24);
+        add(l4);
+
+        txtRegBadge = new JTextField("");
+        txtRegBadge.setBounds(295, 63, 110, 24);
+        add(txtRegBadge);
+
+        btnLogin = new JButton("Sign In");
+        btnLogin.setBounds(20, 92, 115, 26);
+        btnLogin.addActionListener(this);
+        add(btnLogin);
+
+        btnRegister = new JButton("Register Officer");
+        btnRegister.setBounds(145, 92, 145, 26);
+        btnRegister.addActionListener(this);
+        add(btnRegister);
+
+        btnLogout = new JButton("Log Out");
+        btnLogout.setBounds(300, 92, 105, 26);
+        btnLogout.addActionListener(this);
+        add(btnLogout);
+
+        JLabel l5 = new JLabel("Citizen Name:");
+        l5.setBounds(20, 128, 90, 24);
+        add(l5);
+
+        txtOffName = new JTextField("");
+        txtOffName.setBounds(115, 128, 130, 24);
+        add(txtOffName);
+
+        JLabel l6 = new JLabel("IC No:");
+        l6.setBounds(255, 128, 45, 24);
+        add(l6);
+
+        txtOffIc = new JTextField("");
+        txtOffIc.setBounds(300, 128, 105, 24);
+        add(txtOffIc);
+
+        JLabel l7 = new JLabel("Vehicle Plate:");
+        l7.setBounds(20, 156, 90, 24);
+        add(l7);
+
+        txtPlate = new JTextField("");
+        txtPlate.setBounds(115, 156, 130, 24);
+        add(txtPlate);
+
+        JLabel l8 = new JLabel("Fee RM:");
+        l8.setBounds(255, 156, 50, 24);
+        add(l8);
+
+        txtAmount = new JTextField("300.00");
+        txtAmount.setBounds(305, 156, 100, 24);
+        add(txtAmount);
+
+        JLabel l9 = new JLabel("Offence:");
+        l9.setBounds(20, 184, 90, 24);
+        add(l9);
+
+        txtOffence = new JTextField("");
+        txtOffence.setBounds(115, 184, 290, 24);
+        add(txtOffence);
+
+        JLabel lDue = new JLabel("Due Period:");
+        lDue.setBounds(20, 212, 90, 24);
+        add(lDue);
+
+        ComboBox = new JComboBox(dueOptions);
+        ComboBox.setMaximumRowCount(3);
+        ComboBox.setBounds(115, 212, 130, 24);
+        ComboBox.addItemListener(this);
+        add(ComboBox);
+
+        btnIssue = new JButton("Issue Summons");
+        btnIssue.setBounds(20, 242, 135, 28);
+        btnIssue.addActionListener(this);
+        add(btnIssue);
+
+        btnViewSummons = new JButton("View Summons");
+        btnViewSummons.setBounds(160, 242, 130, 28);
+        btnViewSummons.addActionListener(this);
+        add(btnViewSummons);
+
+        btnViewDrivers = new JButton("View Drivers");
+        btnViewDrivers.setBounds(295, 242, 110, 28);
+        btnViewDrivers.addActionListener(this);
+        add(btnViewDrivers);
+
+        JLabel lCamp = new JLabel("Festive Campaign (Officer Control):");
+        lCamp.setBounds(20, 280, 250, 22);
+        add(lCamp);
+
+        comboCampaign = new JComboBox(campaignOptions);
+        comboCampaign.setMaximumRowCount(3);
+        comboCampaign.setBounds(20, 303, 245, 25);
+        add(comboCampaign);
+
+        btnSetCampaign = new JButton("Apply Campaign");
+        btnSetCampaign.setBounds(270, 303, 135, 25);
+        btnSetCampaign.addActionListener(this);
+        add(btnSetCampaign);
+
+        JLabel l10 = new JLabel("Court Summons ID:");
+        l10.setBounds(20, 340, 125, 24);
+        add(l10);
+
+        txtCourtId = new JTextField("1001");
+        txtCourtId.setBounds(145, 340, 70, 24);
+        add(txtCourtId);
+
+        chk1 = new JCheckBox("Attended Court", true);
+        chk1.setBounds(225, 340, 180, 24);
+        chk1.addItemListener(this);
+        add(chk1);
+
+        radio1 = new JRadioButton("1. No Discount (Full)", true);
+        radio2 = new JRadioButton("2. Leniency (50% Off)");
+        radio3 = new JRadioButton("3. Custom Fine (RM):");
+
+        radio1.setActionCommand("r1");
+        radio2.setActionCommand("r2");
+        radio3.setActionCommand("r3");
+
+        radio1.addActionListener(this);
+        radio2.addActionListener(this);
+        radio3.addActionListener(this);
+
+        radio1.setBounds(20, 368, 200, 24);
+        radio2.setBounds(20, 392, 200, 24);
+        radio3.setBounds(20, 416, 160, 24);
+
+        mygroup = new ButtonGroup();
+        mygroup.add(radio1);
+        mygroup.add(radio2);
+        mygroup.add(radio3);
+
+        add(radio1);
+        add(radio2);
+        add(radio3);
+
+        txtCustomFine = new JTextField("100.00");
+        txtCustomFine.setBounds(185, 416, 80, 24);
+        add(txtCustomFine);
+
+        btnVerdict = new JButton("Record Court Verdict");
+        btnVerdict.setBounds(20, 448, 245, 32);
+        btnVerdict.addActionListener(this);
+        add(btnVerdict);
+
+        Textbox1 = new JTextArea("Sign in first using 'jpjofficer' and 'jpj123'.");
+        Textbox1.setBackground(Color.WHITE);
+        Textbox1.setForeground(Color.BLACK);
+        Textbox1.setFont(new Font("Courier", Font.PLAIN, 12));
+
+        JScrollPane scroll = new JScrollPane(Textbox1);
+        scroll.setBounds(425, 15, 420, 490);
+        scroll.setBorder(BorderFactory.createTitledBorder("Officer Output"));
+        add(scroll);
+    }
+
+    public void itemStateChanged(ItemEvent e) {
+        Object detect = e.getItemSelectable();
+        if (detect == chk1) {
+            if (e.getStateChange() == ItemEvent.SELECTED) {
+                Textbox1.setText("Offender attended court hearing.");
+            } else {
+                Textbox1.setText("Offender absent - will be blacklisted.");
+            }
+        } else if (detect == ComboBox) {
+            if (e.getStateChange() == ItemEvent.SELECTED) {
+                Textbox1.setText("Due period selected: " + dueOptions[ComboBox.getSelectedIndex()]);
+            }
+        }
+    }
+
+    public void actionPerformed(ActionEvent e) {
+        String cmd = e.getActionCommand();
+        if ("r1".equals(cmd) || "r2".equals(cmd) || "r3".equals(cmd)) {
+            return;
+        }
+
+        if (cmd.equals("Sign In")) {
+            Officer officer = JPJSummonGUI.findOfficerByUsername(txtUser.getText().trim());
+            if (officer != null && officer.verifyPassword(txtPass.getText().trim())) {
+                activeOfficer = officer;
+                lblStatus.setText("Officer On Duty: " + officer.getOfficerName() + " (" + officer.getBadgeId() + ")");
+                lblStatus.setForeground(Color.BLUE);
+                Textbox1.setText("Access Granted!\nWelcome, Officer " + officer.getOfficerName() + " (" + officer.getBadgeId() + ")");
+            } else {
+                Textbox1.setText("Invalid username or password. Access Denied.");
+            }
+            return;
+        }
+
+        if (cmd.equals("Register Officer")) {
+            String name = txtRegName.getText().trim();
+            String badge = txtRegBadge.getText().trim();
+            String user = txtUser.getText().trim();
+            String pass = txtPass.getText().trim();
+
+            if (name.isEmpty() || badge.isEmpty() || user.isEmpty() || pass.isEmpty()) {
+                Textbox1.setText("Please fill in Username, Password, Full Name, and Badge ID.");
+                return;
+            }
+            if (JPJSummonGUI.findOfficerByUsername(user) != null) {
+                Textbox1.setText("This username is already taken. Please choose another one.");
+                return;
+            }
+
+            Officer newOfficer = new Officer(name, badge, user, pass);
+            JPJSummonGUI.officerList.add(newOfficer);
+            Textbox1.setText("Registration Successful!\nWelcome Officer " + name + " (Badge: " + badge + ").\nYou can now sign in.");
+            return;
+        }
+
+        if (cmd.equals("Log Out")) {
+            activeOfficer = null;
+            lblStatus.setText("Officer Status: Not Signed In");
+            lblStatus.setForeground(Color.RED);
+            Textbox1.setText("Officer logged out.");
+            return;
+        }
+
+        if (activeOfficer == null) {
+            Textbox1.setText("Access Denied: Only signed-in JPJ Officers can use these controls!");
+            return;
+        }
+
+        switch (cmd) {
+            case "Issue Summons":
+                officerIssueSummons();
+                break;
+            case "View Summons":
+                officerViewAllSummonses();
+                break;
+            case "View Drivers":
+                officerViewAllDrivers();
+                break;
+            case "Apply Campaign":
+                officerSetFestiveCampaign();
+                break;
+            case "Record Court Verdict":
+                officerRecordCourtAttendance();
+                break;
+        }
+    }
+
+    private void officerIssueSummons() {
+        String name = txtOffName.getText().trim();
+        String ic = txtOffIc.getText().trim();
+        String plate = txtPlate.getText().trim();
+        String offence = txtOffence.getText().trim();
+
+        if (name.isEmpty() || ic.isEmpty() || plate.isEmpty() || offence.isEmpty()) {
+            Textbox1.setText("Please fill in Citizen Name, IC No, Vehicle Plate, and Offence.");
+            return;
+        }
+
+        double amount = 300.0;
+        try {
+            amount = Double.parseDouble(txtAmount.getText().trim());
+        } catch (NumberFormatException e) {
+            amount = 300.0;
+        } finally {
+            txtAmount.setText(String.format("%.2f", amount));
+        }
+
+        int dueDays = 14;
+        if (ComboBox.getSelectedIndex() == 1) {
+            dueDays = 30;
+        } else if (ComboBox.getSelectedIndex() == 2) {
+            dueDays = 60;
+        }
+
+        Driver driver = JPJSummonGUI.findOrCreateDriver(ic, name);
+        Summons newSummons = new Summons(plate, offence, amount, dueDays, driver, activeOfficer.getOfficerName());
+        JPJSummonGUI.summonsList.add(newSummons);
+        driver.addDemeritPoints(10);
+
+        txtOffName.setText("");
+        txtOffIc.setText("");
+        txtPlate.setText("");
+        txtOffence.setText("");
+
+        Textbox1.setText(
+            "Summons Successfully Issued!\n" +
+            "Summons ID: #" + newSummons.getSummonsId() + "\n" +
+            "Offender: " + driver.getName() + " (" + driver.getIcNumber() + ")\n" +
+            "Vehicle Plate: " + plate + "\n" +
+            "Offence: " + offence + "\n" +
+            "Penalty Fee: RM " + String.format("%.2f", amount) + " (" + dueDays + " Days Due)\n" +
+            "Issued By: " + activeOfficer.getOfficerName() + " (" + activeOfficer.getBadgeId() + ")\n" +
+            "10 Demerit Points applied to offender's license."
+        );
+    }
+
+    private void officerViewAllSummonses() {
+        if (JPJSummonGUI.summonsList.isEmpty()) {
+            Textbox1.setText("Database empty. No summons records exist.");
+            return;
+        }
+        String output = "===== Global Summons Records =====\n\n";
+        for (int i = 0; i < JPJSummonGUI.summonsList.size(); i++) {
+            Summons s = JPJSummonGUI.summonsList.get(i);
+            output += String.format("ID: #%d | %s | %s | %s | Due: RM%.2f | %s\n",
+                s.getSummonsId(), s.getDriver().getName(), s.getVehiclePlate(),
+                s.getOffence(), s.getCurrentAmount(), s.getStatus());
+        }
+        Textbox1.setText(output);
+    }
+
+    private void officerViewAllDrivers() {
+        String output = "===== Registered Citizens Database =====\n\n";
+        for (int i = 0; i < JPJSummonGUI.driverList.size(); i++) {
+            Driver d = JPJSummonGUI.driverList.get(i);
+            output += d.getFormattedDetails() + "\n----------------------------------\n";
+        }
+        Textbox1.setText(output);
+    }
+
+    private void officerSetFestiveCampaign() {
+        int idx = comboCampaign.getSelectedIndex();
+        if (idx == 1) {
+            JPJSummonGUI.activeCampaignPercent = 0.50;
+            JPJSummonGUI.activeCampaignName = "Hari Raya Celebration Campaign (50% Off)";
+        } else if (idx == 2) {
+            JPJSummonGUI.activeCampaignPercent = 0.31;
+            JPJSummonGUI.activeCampaignName = "Hari Merdeka Sale Campaign (31% Off)";
+        } else {
+            JPJSummonGUI.activeCampaignPercent = 0.0;
+            JPJSummonGUI.activeCampaignName = "No Active Festive Discount (0%)";
+        }
+
+        Textbox1.setText(
+            "Festive Discount Campaign Updated!\n" +
+            "Authorized By: Officer " + activeOfficer.getOfficerName() + "\n" +
+            "Active Campaign: " + JPJSummonGUI.activeCampaignName + "\n\n" +
+            "Citizens paying in the Citizen Portal will now automatically receive this rate."
+        );
+    }
+
+    private void officerRecordCourtAttendance() {
+        try {
+            int id = Integer.parseInt(txtCourtId.getText().trim());
+            Summons s = JPJSummonGUI.findSummonsById(id);
+            if (s != null) {
+                if (chk1.isSelected()) {
+                    double newFine = s.getOriginalAmount();
+                    String verdictDetails = "";
+
+                    if (radio1.isSelected()) {
+                        newFine = s.getOriginalAmount();
+                        verdictDetails = "No Discount Granted.\nOffender must pay full fine of RM " + String.format("%.2f", newFine);
+                    } else if (radio2.isSelected()) {
+                        newFine = s.getOriginalAmount() * 0.50;
+                        verdictDetails = "50% Leniency Discount Granted by Court!\nRevised fine: RM " + String.format("%.2f", newFine);
+                    } else if (radio3.isSelected()) {
+                        try {
+                            newFine = Double.parseDouble(txtCustomFine.getText().trim());
+                            if (newFine < 0) {
+                                newFine = 0.0;
+                            }
+                            verdictDetails = "Custom Fine Ordered by Judge: RM " + String.format("%.2f", newFine);
+                        } catch (NumberFormatException e) {
+                            newFine = s.getOriginalAmount();
+                            verdictDetails = "Invalid amount. Upholding original fine: RM " + String.format("%.2f", newFine);
+                        }
+                    }
+
+                    s.setOriginalAmount(newFine);
+                    s.setStatus("Court Verdict: Outstanding");
+
+                    Textbox1.setText(
+                        "Hearing Recorded Successfully!\n\n" +
+                        verdictDetails + "\n" +
+                        "Outstanding Balance Remaining: RM " + String.format("%.2f", s.getCurrentAmount()) + "\n" +
+                        "Status: Court Verdict: Outstanding"
+                    );
+                } else {
+                    s.getDriver().setBlacklisted(true);
+                    s.setStatus("Blacklisted");
+                    Textbox1.setText("Offender failed to attend court. Citizen is now BLACKLISTED.");
+                }
+            } else {
+                Textbox1.setText("Summons ID not found.");
+            }
+        } catch (NumberFormatException e) {
+            Textbox1.setText("Invalid ID format.");
+        }
+    }
+}
+
+class CitizenPanel extends JPanel implements ActionListener {
+
+    private Driver loggedInUser = null;
+
+    private JLabel lblCitizen, lblActivePromo;
+    private JTextField txtIc, txtNewName, txtSummonsId, txtPayAmount;
+    private JButton btnSignIn, btnRegCitizen, btnLogout;
+    private JButton btnProfile, btnMySummons, btnDetails, btnCheckBill, btnPay, btnDispute;
+    private JCheckBox cb1, cb2;
+    private JTextArea Textbox1;
+
+    public CitizenPanel() {
+        setLayout(null);
+
+        lblCitizen = new JLabel("Citizen Status: Not Signed In");
+        lblCitizen.setBounds(20, 10, 400, 25);
+        lblCitizen.setForeground(Color.RED);
+        add(lblCitizen);
+
+        JLabel l1 = new JLabel("IC Number:");
+        l1.setBounds(20, 45, 80, 25);
+        add(l1);
+
+        txtIc = new JTextField("010203-10-1234");
+        txtIc.setBounds(105, 45, 150, 25);
+        add(txtIc);
+
+        btnSignIn = new JButton("Sign In");
+        btnSignIn.setBounds(265, 45, 140, 25);
+        btnSignIn.addActionListener(this);
+        add(btnSignIn);
+
+        JLabel l2 = new JLabel("Full Name:");
+        l2.setBounds(20, 75, 80, 25);
+        add(l2);
+
+        txtNewName = new JTextField("");
+        txtNewName.setBounds(105, 75, 150, 25);
+        add(txtNewName);
+
+        btnRegCitizen = new JButton("Register Citizen");
+        btnRegCitizen.setBounds(265, 75, 140, 25);
+        btnRegCitizen.addActionListener(this);
+        add(btnRegCitizen);
+
+        btnProfile = new JButton("1. View Profile");
+        btnProfile.setBounds(20, 115, 125, 30);
+        btnProfile.addActionListener(this);
+        add(btnProfile);
+
+        btnMySummons = new JButton("2. My Summons");
+        btnMySummons.setBounds(150, 115, 130, 30);
+        btnMySummons.addActionListener(this);
+        add(btnMySummons);
+
+        btnLogout = new JButton("6. Log Out");
+        btnLogout.setBounds(285, 115, 120, 30);
+        btnLogout.addActionListener(this);
+        add(btnLogout);
+
+        JLabel l3 = new JLabel("Summons ID:");
+        l3.setBounds(20, 160, 90, 25);
+        add(l3);
+
+        txtSummonsId = new JTextField("1001");
+        txtSummonsId.setBounds(110, 160, 80, 25);
+        add(txtSummonsId);
+
+        btnDetails = new JButton("3. View Summons Details");
+        btnDetails.setBounds(200, 160, 205, 25);
+        btnDetails.addActionListener(this);
+        add(btnDetails);
+
+        lblActivePromo = new JLabel("  Active JPJ Promo: Controlled by JPJ Officer");
+        lblActivePromo.setBounds(20, 205, 385, 30);
+        lblActivePromo.setForeground(Color.BLUE);
+        lblActivePromo.setBorder(BorderFactory.createEtchedBorder(1));
+        add(lblActivePromo);
+
+        btnCheckBill = new JButton("Check Bill Statement (Apply Officer Promo)");
+        btnCheckBill.setBounds(20, 248, 385, 30);
+        btnCheckBill.addActionListener(this);
+        add(btnCheckBill);
+
+        JLabel l5 = new JLabel("Payment (RM):");
+        l5.setBounds(20, 295, 95, 25);
+        add(l5);
+
+        txtPayAmount = new JTextField("100.00");
+        txtPayAmount.setBounds(115, 295, 90, 25);
+        add(txtPayAmount);
+
+        cb1 = new JCheckBox("Confirm Transfer");
+        cb1.setBounds(215, 295, 160, 25);
+        add(cb1);
+
+        btnPay = new JButton("4. Pay Compound Fee");
+        btnPay.setBounds(20, 330, 385, 32);
+        btnPay.addActionListener(this);
+        add(btnPay);
+
+        cb2 = new JCheckBox("Confirm Trial Request");
+        cb2.setBounds(20, 385, 165, 30);
+        add(cb2);
+
+        btnDispute = new JButton("5. Dispute Summons");
+        btnDispute.setBounds(190, 385, 215, 30);
+        btnDispute.addActionListener(this);
+        add(btnDispute);
+
+        Textbox1 = new JTextArea("Log in with IC '010203-10-1234' to test overdue summons.");
+        Textbox1.setBackground(Color.WHITE);
+        Textbox1.setForeground(Color.BLACK);
+        Textbox1.setFont(new Font("Courier", Font.PLAIN, 12));
+
+        JScrollPane scroll = new JScrollPane(Textbox1);
+        scroll.setBounds(425, 15, 420, 490);
+        scroll.setBorder(BorderFactory.createTitledBorder("MyJPJ Output"));
+        add(scroll);
+    }
+
+    public void actionPerformed(ActionEvent e) {
+        String cmd = e.getActionCommand();
+        lblActivePromo.setText("  Promo: " + JPJSummonGUI.activeCampaignName);
+
+        if (cmd.equals("Sign In")) {
+            String icInput = txtIc.getText().trim();
+            Driver found = JPJSummonGUI.findDriverByIc(icInput);
+            if (found != null) {
+                loggedInUser = found;
+                lblCitizen.setText("Logged in as: " + found.getName() + " (" + found.getIcNumber() + ")");
+                lblCitizen.setForeground(Color.BLUE);
+                Textbox1.setText("Login successful!\nActive JPJ Promo: " + JPJSummonGUI.activeCampaignName + "\n\n" + found.getFormattedDetails());
+            } else {
+                Textbox1.setText("No profile found with that IC.\nEnter Full Name and click 'Register Citizen'.");
+            }
+            return;
+        }
+
+        if (cmd.equals("Register Citizen")) {
+            String icInput = txtIc.getText().trim();
+            String nameInput = txtNewName.getText().trim();
+            if (icInput.isEmpty() || nameInput.isEmpty()) {
+                Textbox1.setText("Please enter both IC Number and Full Name.");
+                return;
+            }
+            loggedInUser = new Driver(nameInput, icInput);
+            JPJSummonGUI.driverList.add(loggedInUser);
+            lblCitizen.setText("Logged in as: " + nameInput + " (" + icInput + ")");
+            lblCitizen.setForeground(Color.BLUE);
+            Textbox1.setText("Registration successful!\n\n" + loggedInUser.getFormattedDetails());
+            return;
+        }
+
+        if (cmd.equals("6. Log Out")) {
+            loggedInUser = null;
+            lblCitizen.setText("Citizen Status: Not Signed In");
+            lblCitizen.setForeground(Color.RED);
+            Textbox1.setText("Logged out.");
+            return;
+        }
+
+        if (loggedInUser == null) {
+            Textbox1.setText("Please sign in first!");
+            return;
+        }
+
+        switch (cmd) {
+            case "1. View Profile":
+                Textbox1.setText(loggedInUser.getFormattedDetails());
+                break;
+            case "2. My Summons":
+                citizenViewSummonses();
+                break;
+            case "3. View Summons Details":
+                citizenViewDetails();
+                break;
+            case "Check Bill Statement (Apply Officer Promo)":
+                checkBillStatement();
+                break;
+            case "4. Pay Compound Fee":
+                citizenPaySummons();
+                break;
+            case "5. Dispute Summons":
+                citizenDisputeSummons();
+                break;
+        }
+    }
+
+    private void citizenViewSummonses() {
+        String output = "===== My Traffic Summonses =====\n\n";
+        boolean found = false;
+        for (int i = 0; i < JPJSummonGUI.summonsList.size(); i++) {
+            Summons s = JPJSummonGUI.summonsList.get(i);
+            if (s.getDriver().getIcNumber().equalsIgnoreCase(loggedInUser.getIcNumber())) {
+                String statusText = s.getStatus();
+                if (s.isOverdue()) {
+                    statusText += " (Overdue - Late Fees Applied)";
+                }
+                output += String.format("ID: #%d | Vehicle: %s | Offence: %s | Due: RM%.2f | Status: %s\n",
+                    s.getSummonsId(), s.getVehiclePlate(), s.getOffence(), s.getCurrentAmount(), statusText);
+                found = true;
+            }
+        }
+        if (!found) {
+            output += "You have 0 outstanding traffic summonses! Drive safely.";
+        }
+        Textbox1.setText(output);
+    }
+
+    private void citizenViewDetails() {
+        try {
+            int id = Integer.parseInt(txtSummonsId.getText().trim());
+            Summons s = JPJSummonGUI.findSummonsById(id);
+            if (s != null && s.getDriver().getIcNumber().equalsIgnoreCase(loggedInUser.getIcNumber())) {
+                Textbox1.setText(s.getFormattedDetails());
+            } else {
+                Textbox1.setText("Record not found or access denied.");
+            }
+        } catch (NumberFormatException e) {
+            Textbox1.setText("Invalid ID format.");
+        }
+    }
+
+    private void checkBillStatement() {
+        try {
+            int id = Integer.parseInt(txtSummonsId.getText().trim());
+            Summons s = JPJSummonGUI.findSummonsById(id);
+
+            if (s != null && s.getDriver().getIcNumber().equalsIgnoreCase(loggedInUser.getIcNumber())) {
+                if (s.getStatus().equalsIgnoreCase("Outstanding") || s.getStatus().contains("Court Verdict")) {
+                    double dynamicOutstanding = s.getCurrentAmount();
+                    double discountPercent = JPJSummonGUI.activeCampaignPercent;
+                    String discountName = JPJSummonGUI.activeCampaignName;
+
+                    if (s.getStatus().contains("Court Verdict")) {
+                        discountPercent = 0.0;
+                        discountName = "Not Applicable (Court Verdict Fine)";
+                    }
+
+                    double savings = dynamicOutstanding * discountPercent;
+                    double finalAdjustedDue = dynamicOutstanding - savings;
+
+                    txtPayAmount.setText(String.format("%.2f", finalAdjustedDue));
+
+                    Textbox1.setText(
+                        "===== BILL STATEMENT REVIEW =====\n" +
+                        "Current Summons Outstanding: RM " + String.format("%.2f", dynamicOutstanding) + "\n" +
+                        "Officer Campaign Promo: " + discountName + "\n" +
+                        "Savings Applied: -RM " + String.format("%.2f", savings) + "\n" +
+                        "Total Payable Limit: RM " + String.format("%.2f", finalAdjustedDue)
+                    );
+                } else {
+                    Textbox1.setText("This summons is already settled and has no outstanding balance.");
+                }
+            } else {
+                Textbox1.setText("Summons ID not found.");
+            }
+        } catch (NumberFormatException e) {
+            Textbox1.setText("Invalid ID format.");
+        }
+    }
+
+    private void citizenPaySummons() {
+        try {
+            int id = Integer.parseInt(txtSummonsId.getText().trim());
+            Summons s = JPJSummonGUI.findSummonsById(id);
+
+            if (s != null && s.getDriver().getIcNumber().equalsIgnoreCase(loggedInUser.getIcNumber())) {
+                if (s.getStatus().equalsIgnoreCase("Outstanding") || s.getStatus().contains("Court Verdict")) {
+                    if (!cb1.isSelected()) {
+                        Textbox1.setText("Please tick 'Confirm Transfer' first.");
+                        return;
+                    }
+
+                    double dynamicOutstanding = s.getCurrentAmount();
+                    double discountPercent = JPJSummonGUI.activeCampaignPercent;
+                    if (s.getStatus().contains("Court Verdict")) {
+                        discountPercent = 0.0;
+                    }
+
+                    double savings = dynamicOutstanding * discountPercent;
+                    double finalAdjustedDue = dynamicOutstanding - savings;
+
+                    double userPayment = Double.parseDouble(txtPayAmount.getText().trim());
+
+                    if (userPayment <= 0) {
+                        Textbox1.setText("Transaction Cancelled: Payment must be more than RM 0.00.");
+                        return;
+                    }
+                    if (userPayment > finalAdjustedDue + 0.01) {
+                        Textbox1.setText("Transaction Cancelled: You cannot pay more than RM " + String.format("%.2f", finalAdjustedDue));
+                        return;
+                    }
+
+                    if (userPayment >= finalAdjustedDue - 0.02 && savings > 0) {
+                        s.makePartialPayment(userPayment + savings);
+                    } else {
+                        s.makePartialPayment(userPayment);
+                    }
+
+                    cb1.setSelected(false);
+                    double remainingBalance = s.getCurrentAmount();
+
+                    Textbox1.setText(
+                        "Transaction Succeeded!\n" +
+                        "Amount Processed: RM " + String.format("%.2f", userPayment) + "\n" +
+                        "Remaining Outstanding Balance: RM " + String.format("%.2f", remainingBalance) + "\n" +
+                        "Status of Summons: " + s.getStatus().toUpperCase()
+                    );
+                } else {
+                    Textbox1.setText("This summons is already settled and has no outstanding balance.");
+                }
+            } else {
+                Textbox1.setText("Summons ID not found.");
+            }
+        } catch (NumberFormatException e) {
+            Textbox1.setText("Invalid ID or payment value inputted.");
+        }
+    }
+
+    private void citizenDisputeSummons() {
+        try {
+            int id = Integer.parseInt(txtSummonsId.getText().trim());
+            Summons s = JPJSummonGUI.findSummonsById(id);
+
+            if (s != null && s.getDriver().getIcNumber().equalsIgnoreCase(loggedInUser.getIcNumber())) {
+                if (s.getStatus().equalsIgnoreCase("Outstanding")) {
+                    if (!cb2.isSelected()) {
+                        Textbox1.setText("Please tick 'Confirm Trial Request' first.");
+                        return;
+                    }
+                    s.setStatus("Scheduled Court Case");
+                    cb2.setSelected(false);
+                    Textbox1.setText("Hearing requested! Case status is now pending trial.");
+                } else {
+                    Textbox1.setText("Only outstanding compounds can be disputed.");
+                }
+            } else {
+                Textbox1.setText("Summons ID not found.");
+            }
+        } catch (NumberFormatException e) {
+            Textbox1.setText("Invalid ID format.");
+        }
+    }
+}
